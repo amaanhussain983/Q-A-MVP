@@ -1,0 +1,72 @@
+.review-split-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.review-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-queue-card {
+  text-align: left;
+  width: 100%;
+  padding: 12px 14px;
+  background-color: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-default);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.review-queue-card:hover {
+  border-color: #b4b4b4;
+}
+
+.review-queue-card-active {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.checklist-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0 20px;
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--font-size-body);
+  cursor: pointer;
+}
+
+.checklist-item input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-primary);
+}
+
+.admin-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.content-upload-box {
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-default);
+  padding: 20px;
+  text-align: center;
+  background-color: #fafafa;
+}
+
+@media (max-width: 820px) {
+  .review-split-layout {
+    grid-template-columns: 1fr;
+  }
+}
