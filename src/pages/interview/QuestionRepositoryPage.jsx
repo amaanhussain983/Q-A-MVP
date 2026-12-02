@@ -1,12 +1,27 @@
+
 import React, { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronRight, Plus, RotateCcw, Search, Sparkles } from 'lucide-react';
-import { CLIENT_ACCOUNTS, INTERVIEW_LEVELS, TECHNOLOGIES } from '../../data/questions';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Download,
+  Plus,
+  Search,
+  FileSpreadsheet,
+  FileText
+} from 'lucide-react';
+
+import * as XLSX from 'xlsx';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
+import {
+  CLIENT_ACCOUNTS,
+  INTERVIEW_LEVELS,
+  TECHNOLOGIES
+} from '../../data/questions';
+
 import { useApp } from '../../context/AppContext';
-import { FilterChipGroup } from '../../components/interview/FilterChipGroup';
-import { QuestionListItem } from '../../components/interview/QuestionListItem';
 import { Button } from '../../components/common/Button';
-import { Card } from '../../components/common/Card';
+import { QuestionListItem } from '../../components/interview/QuestionListItem';
 import '../../components/interview/interview.css';
 
 export function QuestionRepositoryPage() {
@@ -14,129 +29,285 @@ export function QuestionRepositoryPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const [level, setLevel] = useState(searchParams.get('level') || 'All');
-  const [technology, setTechnology] = useState(searchParams.get('technology') || 'All');
-  const [account, setAccount] = useState(searchParams.get('account') || 'All');
-  const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || '');
+  const [search, setSearch] = useState(searchParams.get('q') || '');
+  const [technology, setTechnology] = useState(
+    searchParams.get('technology') || 'All'
+  );
+  const [account, setAccount] = useState(
+    searchParams.get('account') || 'All'
+  );
+  const [level, setLevel] = useState(
+    searchParams.get('level') || 'All'
+  );
 
   const filteredQuestions = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
+    const query = search.trim().toLowerCase();
+
     return questions.filter((q) => {
-      if (level !== 'All' && q.level !== level) return false;
       if (technology !== 'All' && q.technology !== technology) return false;
       if (account !== 'All' && q.account !== account) return false;
+      if (level !== 'All' && q.level !== level) return false;
+
       if (query) {
-        const matchText =
-          q.question.toLowerCase().includes(query) ||
-          q.suggestedAnswer.toLowerCase().includes(query) ||
-          (q.tags || []).some((t) => t.toLowerCase().includes(query));
-        if (!matchText) return false;
+        const searchable = [
+          q.question,
+          q.suggestedAnswer,
+          q.technology,
+          q.account,
+          q.level,
+          ...(q.tags || [])
+        ].filter(Boolean).join(' ').toLowerCase();
+
+        if (!searchable.includes(query)) return false;
       }
+
       return true;
     });
-  }, [questions, level, technology, account, searchTerm]);
+  }, [questions, search, technology, account, level]);
 
-  const handleReset = () => {
-    setLevel('All');
+  // Export headers and filtered question data
+  const exportHeaders = [
+    'Question',
+    'Technology',
+    'Account',
+    'Designation',
+    'Difficulty',
+    'Suggested Answer'
+  ];
+
+  const exportRows = filteredQuestions.map((q) => [
+    q.question,
+    q.technology,
+    q.account,
+    q.designation || q.level,
+    q.difficulty,
+    q.suggestedAnswer
+  ]);
+
+  // Download CSV
+  const downloadCSV = () => {
+    const escapeCSV = (value) =>
+      `"${String(value ?? '').replace(/"/g, '""')}"`;
+
+    const csv = [exportHeaders, ...exportRows]
+      .map((row) => row.map(escapeCSV).join(','))
+      .join('\r\n');
+
+    const blob = new Blob(['\uFEFF' + csv], {
+      type: 'text/csv;charset=utf-8;'
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = 'interview-questions.csv';
+    link.click();
+
+    URL.revokeObjectURL(url);
+  };
+
+  // Download Excel
+  const downloadExcel = () => {
+    const worksheet = XLSX.utils.aoa_to_sheet([
+      exportHeaders,
+      ...exportRows
+    ]);
+
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(
+      workbook,
+      worksheet,
+      'Interview Questions'
+    );
+
+    XLSX.writeFile(workbook, 'interview-questions.xlsx');
+  };
+
+  // Download PDF
+  const downloadPDF = () => {
+    const doc = new jsPDF('landscape');
+
+    doc.setFontSize(16);
+    doc.text('Interview Question Repository', 14, 15);
+
+    autoTable(doc, {
+      head: [exportHeaders],
+      body: exportRows,
+      startY: 22,
+      styles: {
+        fontSize: 8,
+        cellPadding: 3,
+        overflow: 'linebreak'
+      },
+      headStyles: {
+        fillColor: [134, 188, 37]
+      }
+    });
+
+    doc.save('interview-questions.pdf');
+  };
+
+  // Clear filters
+  const clearFilters = () => {
+    setSearch('');
     setTechnology('All');
     setAccount('All');
-    setSearchTerm('');
+    setLevel('All');
   };
 
   return (
-    <div className="page-container">
-      <nav className="breadcrumb" aria-label="Breadcrumb">
-        <Link to="/interview" className="breadcrumb-link">
-          Interview Prep
-        </Link>
-        <ChevronRight size={13} />
-        <span>Question Repository</span>
-      </nav>
+    <div className="page-container interview-dashboard">
 
-      <div className="page-header">
+      <header className="interview-heading">
         <div>
-          <h1 className="page-title">Question Repository</h1>
-          <p className="page-subtitle">
-            Filter previously asked client interview questions and inspect suggested answers or AI explanations.
+          <span className="interview-eyebrow">QUESTION REPOSITORY</span>
+          <h1>Explore interview questions.</h1>
+          <p>
+            Browse verified questions shared by employees across
+            technologies, designations and client accounts.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Button variant="outline" size="sm" onClick={() => navigate('/interview/mock-test')}>
-            <Sparkles size={14} />
-            Take Mock Test
-          </Button>
-          <Button variant="primary" size="sm" onClick={() => navigate('/contribute')}>
-            <Plus size={14} />
-            Contribute Question
-          </Button>
-        </div>
-      </div>
 
-      <Card style={{ marginBottom: 18 }}>
-        <div className="filter-section">
-          <FilterChipGroup
-            label="Level"
-            options={INTERVIEW_LEVELS}
-            selected={level}
-            onSelect={setLevel}
-          />
-          <FilterChipGroup
-            label="Technology"
-            options={TECHNOLOGIES}
-            selected={technology}
-            onSelect={setTechnology}
-          />
-          <FilterChipGroup
-            label="Account"
-            options={CLIENT_ACCOUNTS}
-            selected={account}
-            onSelect={setAccount}
+        <Button
+          variant="primary"
+          onClick={() => navigate('/contribute')}
+        >
+          <Plus size={16} />
+          Contribute Question
+        </Button>
+      </header>
+
+      <section className="interview-filter-panel">
+
+        <div className="interview-search">
+          <Search size={18} />
+          <input
+            type="search"
+            placeholder="Search questions or technologies..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search repository"
           />
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <div className="cert-search-bar" style={{ flex: 1, minWidth: 220, marginBottom: 0 }}>
-            <Search size={14} className="cert-search-icon" />
-            <input
-              type="search"
-              className="form-control"
-              placeholder="Search questions, answers, or tags..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              aria-label="Search interview questions"
-            />
+        <div className="interview-filter-controls">
+
+          <select
+            value={technology}
+            onChange={(e) => setTechnology(e.target.value)}
+            aria-label="Filter technology"
+          >
+            <option value="All">All Technologies</option>
+            {TECHNOLOGIES.filter((v) => v !== 'All').map((v) => (
+              <option key={v} value={v}>{v}</option>
+            ))}
+          </select>
+
+          <select
+            value={account}
+            onChange={(e) => setAccount(e.target.value)}
+            aria-label="Filter account"
+          >
+            <option value="All">All Accounts</option>
+            {CLIENT_ACCOUNTS.filter((v) => v !== 'All').map((v) => (
+              <option key={v} value={v}>{v}</option>
+            ))}
+          </select>
+
+          <select
+            value={level}
+            onChange={(e) => setLevel(e.target.value)}
+            aria-label="Filter designation"
+          >
+            <option value="All">All Designations</option>
+            {INTERVIEW_LEVELS.filter((v) => v !== 'All').map((v) => (
+              <option key={v} value={v}>{v}</option>
+            ))}
+          </select>
+
+        </div>
+      </section>
+
+      <section className="interview-results">
+
+        <div className="interview-results-heading">
+          <div>
+            <h2>Question Repository</h2>
+            <p>
+              Showing {filteredQuestions.length} of {questions.length} questions
+            </p>
           </div>
-          <Button variant="outline" size="sm" onClick={handleReset}>
-            <RotateCcw size={13} />
-            Reset Filters
-          </Button>
-        </div>
-      </Card>
 
-      <div style={{ fontWeight: 700, marginBottom: 10 }}>
-        {filteredQuestions.length} question{filteredQuestions.length === 1 ? '' : 's'}
-      </div>
+          <div className="interview-results-actions">
 
-      {filteredQuestions.length === 0 ? (
-        <Card>
-          <p style={{ color: 'var(--color-text-muted)', marginBottom: 10 }}>
-            No questions match the selected filters.
-          </p>
-          <Button variant="outline" size="sm" onClick={handleReset}>
-            Clear all filters
-          </Button>
-        </Card>
-      ) : (
-        <div className="question-list">
-          {filteredQuestions.map((item) => (
-            <QuestionListItem
-              key={item.id}
-              item={item}
-              onOpenDetail={() => navigate(`/interview/question/${item.id}`)}
-            />
-          ))}
+            <button
+              type="button"
+              className="interview-clear-button"
+              onClick={clearFilters}
+            >
+              Clear filters
+            </button>
+
+            {/* CSV, Excel and PDF Download Options */}
+            <div className="interview-download-options">
+
+              <button
+                type="button"
+                className="interview-download-button"
+                onClick={downloadCSV}
+              >
+                <Download size={15} />
+                CSV
+              </button>
+
+              <button
+                type="button"
+                className="interview-download-button"
+                onClick={downloadExcel}
+              >
+                <FileSpreadsheet size={15} />
+                Excel
+              </button>
+
+              <button
+                type="button"
+                className="interview-download-button"
+                onClick={downloadPDF}
+              >
+                <FileText size={15} />
+                PDF
+              </button>
+
+            </div>
+          </div>
         </div>
-      )}
+
+        {filteredQuestions.length > 0 ? (
+          <div className="question-list">
+            {filteredQuestions.map((item) => (
+              <QuestionListItem
+                key={item.id}
+                item={item}
+                onOpenDetail={() =>
+                  navigate(`/interview/question/${item.id}`)
+                }
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="interview-empty">
+            <Search size={25} />
+            <h3>No questions found</h3>
+            <p>Try changing your search or filters.</p>
+            <Button variant="outline" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          </div>
+        )}
+
+      </section>
     </div>
   );
 }

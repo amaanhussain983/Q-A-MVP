@@ -357,11 +357,11 @@ export const CERTIFICATIONS = [
       {
         id: 'az-900-m3',
         order: 3,
-        title: 'Security & Compliance',
-        shortTitle: 'Security',
-        duration: '40 mins',
+        title: 'Security and Governance',
+        shortTitle: 'Security & Governance',
+        duration: '75 mins',
         summary:
-          'Learn Microsoft Entra ID, Zero Trust, Multi-Factor Authentication, RBAC, Key Vault, and Defense in Depth.',
+          'Learn Microsoft Entra ID, Zero Trust, MFA, RBAC, Key Vault, Azure Policy, Resource Locks, Cost Management, and monitoring.',
         topics: [
           {
             id: 'identity',
@@ -417,6 +417,63 @@ export const CERTIFICATIONS = [
             ],
             pdfTitle: 'Module3_Security_Revision.pdf',
             pdfSummary: 'Key exam definitions for Entra ID, Key Vault, NSG, and Defender.',
+            links: []
+          },
+          {
+            id: 'cost',
+            title: 'Cost Management & Calculators',
+            duration: '10 mins',
+            videoTitle: 'Pricing Calculator, TCO & Budgets',
+            videoDuration: '08:40',
+            notes: [
+              'The Azure Pricing Calculator estimates monthly costs for planned Azure architectures before deployment.',
+              'The Total Cost of Ownership (TCO) Calculator compares running workloads on-premises versus migrating to Azure.',
+              'Azure Cost Management + Billing tracks actual spend, sets budget alerts, and identifies idle resources.'
+            ],
+            keyPoints: [
+              'Pricing Calculator = New Azure workloads; TCO Calculator = On-prem migration savings.',
+              'Reserved Instances (1- or 3-year) reduce VM costs by up to 72%.'
+            ],
+            pdfTitle: 'Azure_Cost_Optimization_Guide.pdf',
+            pdfSummary: 'Factors affecting cost: resource type, consumption tier, region, and outbound bandwidth.',
+            links: []
+          },
+          {
+            id: 'policy-locks',
+            title: 'Azure Policy, Locks & Tags',
+            duration: '12 mins',
+            videoTitle: 'Enforcing Compliance with Policies & Resource Locks',
+            videoDuration: '10:05',
+            notes: [
+              'Azure Policy enforces organizational standards (such as restricting deployments to approved regions or VM SKUs) and assesses compliance.',
+              'Resource Locks (CanNotDelete and ReadOnly) prevent accidental modification or deletion even by Owners.',
+              'Resource Tags (key-value pairs like CostCenter: Finance) organize billing and operations; tags are NOT inherited automatically unless enforced via Azure Policy.'
+            ],
+            keyPoints: [
+              'RBAC controls WHO can act; Azure Policy controls WHAT resources can be configured.',
+              'CanNotDelete lock allows updates but blocks deletion.'
+            ],
+            pdfTitle: 'Governance_Controls_CheatSheet.pdf',
+            pdfSummary: 'Comparison of RBAC vs Azure Policy vs Resource Locks.',
+            links: []
+          },
+          {
+            id: 'monitoring',
+            title: 'Monitoring & Advisor',
+            duration: '13 mins',
+            videoTitle: 'Azure Monitor, Service Health & Azure Advisor',
+            videoDuration: '09:30',
+            notes: [
+              'Azure Monitor collects metrics and logs across applications, infrastructure, and platform services.',
+              'Azure Advisor analyzes resource telemetry and recommends improvements across Reliability, Security, Performance, Operational Excellence, and Cost.',
+              'Azure Service Health provides personalized alerts about outages and planned maintenance affecting your subscriptions.'
+            ],
+            keyPoints: [
+              'Azure Status = Global view; Service Health = Personalized subscription view.',
+              'Azure Monitor Application Insights traces live web application performance.'
+            ],
+            pdfTitle: 'Module4_Governance_Summary.pdf',
+            pdfSummary: 'Final AZ-900 governance and monitoring recap.',
             links: []
           }
         ],
@@ -485,77 +542,7 @@ export const CERTIFICATIONS = [
             correctIndex: 0,
             explanation:
               'Microsoft Defender for Cloud assesses cloud security posture via Secure Score and detects threats across workloads.'
-          }
-        ]
-      },
-      {
-        id: 'az-900-m4',
-        order: 4,
-        title: 'Azure Governance',
-        shortTitle: 'Governance',
-        duration: '35 mins',
-        summary:
-          'Master Azure Policy, Resource Locks, Tags, Cost Management, Azure Monitor, and Service Health.',
-        topics: [
-          {
-            id: 'cost',
-            title: 'Cost Management & Calculators',
-            duration: '10 mins',
-            videoTitle: 'Pricing Calculator, TCO & Budgets',
-            videoDuration: '08:40',
-            notes: [
-              'The Azure Pricing Calculator estimates monthly costs for planned Azure architectures before deployment.',
-              'The Total Cost of Ownership (TCO) Calculator compares running workloads on-premises versus migrating to Azure.',
-              'Azure Cost Management + Billing tracks actual spend, sets budget alerts, and identifies idle resources.'
-            ],
-            keyPoints: [
-              'Pricing Calculator = New Azure workloads; TCO Calculator = On-prem migration savings.',
-              'Reserved Instances (1- or 3-year) reduce VM costs by up to 72%.'
-            ],
-            pdfTitle: 'Azure_Cost_Optimization_Guide.pdf',
-            pdfSummary: 'Factors affecting cost: resource type, consumption tier, region, and outbound bandwidth.',
-            links: []
           },
-          {
-            id: 'policy-locks',
-            title: 'Azure Policy, Locks & Tags',
-            duration: '12 mins',
-            videoTitle: 'Enforcing Compliance with Policies & Resource Locks',
-            videoDuration: '10:05',
-            notes: [
-              'Azure Policy enforces organizational standards (such as restricting deployments to approved regions or VM SKUs) and assesses compliance.',
-              'Resource Locks (CanNotDelete and ReadOnly) prevent accidental modification or deletion even by Owners.',
-              'Resource Tags (key-value pairs like CostCenter: Finance) organize billing and operations; tags are NOT inherited automatically unless enforced via Azure Policy.'
-            ],
-            keyPoints: [
-              'RBAC controls WHO can act; Azure Policy controls WHAT resources can be configured.',
-              'CanNotDelete lock allows updates but blocks deletion.'
-            ],
-            pdfTitle: 'Governance_Controls_CheatSheet.pdf',
-            pdfSummary: 'Comparison of RBAC vs Azure Policy vs Resource Locks.',
-            links: []
-          },
-          {
-            id: 'monitoring',
-            title: 'Monitoring & Advisor',
-            duration: '13 mins',
-            videoTitle: 'Azure Monitor, Service Health & Azure Advisor',
-            videoDuration: '09:30',
-            notes: [
-              'Azure Monitor collects metrics and logs across applications, infrastructure, and platform services.',
-              'Azure Advisor analyzes resource telemetry and recommends improvements across Reliability, Security, Performance, Operational Excellence, and Cost.',
-              'Azure Service Health provides personalized alerts about outages and planned maintenance affecting your subscriptions.'
-            ],
-            keyPoints: [
-              'Azure Status = Global view; Service Health = Personalized subscription view.',
-              'Azure Monitor Application Insights traces live web application performance.'
-            ],
-            pdfTitle: 'Module4_Governance_Summary.pdf',
-            pdfSummary: 'Final AZ-900 governance and monitoring recap.',
-            links: []
-          }
-        ],
-        questions: [
           {
             id: 'az900-m4-q1',
             question: 'Which governance feature prevents an Owner from accidentally deleting a critical production database?',
@@ -622,7 +609,8 @@ export const CERTIFICATIONS = [
               'Tags are key-value metadata pairs used to organize resources for billing chargeback and automation; they are not inherited by default.'
           }
         ]
-      }
+      },
+
     ]
   },
   {

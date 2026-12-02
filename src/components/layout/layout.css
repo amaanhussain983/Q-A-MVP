@@ -456,3 +456,38 @@
     font-size: 21px;
   }
 }
+
+/* Global Back Button */
+
+.global-page-back {
+  padding: 12px 25px 0;
+}
+
+.global-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 0;
+  border: none;
+  background: transparent;
+  color: #596069;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.global-back-button:hover {
+  color: #86BC25;
+}
+
+.global-back-button svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .global-page-back {
+    padding: 10px 15px 0;
+  }
+}

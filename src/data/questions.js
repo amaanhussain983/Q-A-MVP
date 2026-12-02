@@ -1,4 +1,4 @@
-export const INTERVIEW_LEVELS = ['L1', 'L2', 'L3', 'L4'];
+export const INTERVIEW_LEVELS = ['L1', 'L2', 'L3', 'L4','Intern','Management Trainee'];
 
 export const TECHNOLOGIES = ['Cloud', 'DevOps', 'Spring Boot', 'Fullstack', 'Testing'];
 

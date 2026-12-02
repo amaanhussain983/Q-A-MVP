@@ -246,7 +246,7 @@ export function LoginPage() {
 
         <footer className="figma-footer">
           <BrandWordmark />
-          <span>Internal use only · © 2025 Deloitte Touche Tohmatsu Limited</span>
+          <span>Internal use only · © 2026 Deloitte Touche Tohmatsu Limited</span>
         </footer>
       </div>
     );

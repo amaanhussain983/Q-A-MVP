@@ -31,6 +31,39 @@ function createInitialCertProgress() {
   return progress;
 }
 
+
+function migrateCertificationProgress(progress) {
+  if (!progress || typeof progress !== 'object') return createInitialCertProgress();
+
+  const migrated = { ...progress };
+  const az900 = { ...(migrated['az-900'] || {}) };
+  const oldSecurity = az900['az-900-m3'];
+  const oldGovernance = az900['az-900-m4'];
+
+  // AZ-900 now has one combined Security and Governance assessment.
+  // A learner is considered to have passed it only if both previous assessments were passed.
+  if (oldSecurity || oldGovernance) {
+    const bothPassed = Boolean(oldSecurity?.assessmentPassed && oldGovernance?.assessmentPassed);
+    const scores = [oldSecurity?.bestScore, oldGovernance?.bestScore]
+      .filter((score) => typeof score === 'number');
+
+    az900['az-900-m3'] = {
+      unlocked: Boolean(oldSecurity?.unlocked || oldGovernance?.unlocked),
+      contentCompleted: Boolean(oldSecurity?.contentCompleted || oldGovernance?.contentCompleted),
+      assessmentPassed: bothPassed,
+      bestScore: bothPassed && scores.length === 2
+        ? Math.round(scores.reduce((total, score) => total + score, 0) / 2)
+        : null,
+      lastScore: null,
+      lastAttempt: null
+    };
+    delete az900['az-900-m4'];
+  }
+
+  migrated['az-900'] = az900;
+  return migrated;
+}
+
 function readStorage(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -65,7 +98,7 @@ const AppContext = createContext(null);
 export function AppProvider({ children }) {
   const [user, setUser] = useState(() => readStorage(STORAGE_KEYS.USER, null));
   const [certProgress, setCertProgress] = useState(() =>
-    readStorage(STORAGE_KEYS.CERT_PROGRESS, createInitialCertProgress())
+    migrateCertificationProgress(readStorage(STORAGE_KEYS.CERT_PROGRESS, createInitialCertProgress()))
   );
   const [questions, setQuestions] = useState(() =>
     readStorage(STORAGE_KEYS.QUESTIONS, INITIAL_QUESTIONS)

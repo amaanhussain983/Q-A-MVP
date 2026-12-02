@@ -1,35 +1,132 @@
+
 import React from 'react';
+import { ArrowRight } from 'lucide-react';
+
 import { Card } from '../common/Card';
-import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
-import { ProgressBar } from '../common/ProgressBar';
+
 import './certification.css';
 
-export function CertificationCard({ certification, completedCount, onOpen }) {
+const PROVIDERS = {
+  'az-900': 'Microsoft',
+  'az-104': 'Microsoft',
+  'aws-clf': 'Amazon Web Services'
+};
+
+export function CertificationCard({
+  certification,
+  completedCount,
+  onOpen
+}) {
+  // Total modules
   const totalModules = certification.modules.length;
-  const percent = totalModules > 0 ? Math.round((completedCount / totalModules) * 100) : 0;
+
+  // Calculate progress percentage
+  const percent = totalModules > 0
+    ? Math.round((completedCount / totalModules) * 100)
+    : 0;
+
+  // Check certification status
   const hasStarted = completedCount > 0;
 
+  const isCompleted =
+    totalModules > 0 && completedCount === totalModules;
+
+  // Get provider name
+  const provider =
+    PROVIDERS[certification.id] ||
+    certification.provider ||
+    'CERTIFICATION';
+
+  // Get certification abbreviation
+  const abbreviation =
+    certification.code.split('-')[0].slice(0, 2);
+
   return (
-    <Card className="cert-card" interactive>
-      <div>
-        <Badge variant="dark">{certification.category}</Badge>
-        <h2 className="cert-code">{certification.code}</h2>
-        <div className="cert-name">{certification.title}</div>
-        <div className="cert-meta">{totalModules} modules · Pass threshold {certification.passScore}%</div>
-        <p style={{ color: 'var(--color-text-muted)', marginTop: 8 }}>{certification.description}</p>
+    <Card className="cert-path-card">
+
+      {/* Card Banner */}
+      <div className="cert-card-banner">
+
+        <div className="cert-card-abbreviation">
+          {abbreviation}
+        </div>
+
+        <span className="cert-provider">
+          {provider}
+        </span>
+
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <ProgressBar
-          value={percent}
-          rightLabel={`${percent}% complete`}
-          ariaLabel={`${certification.code} completion`}
-        />
-        <Button variant={hasStarted ? 'dark' : 'outline'} block onClick={onOpen}>
-          {hasStarted ? 'Continue' : 'Start'}
+      {/* Card Content */}
+      <div className="cert-card-content">
+
+        <span className="cert-card-code">
+          {certification.code}
+        </span>
+
+        <h2 className="cert-card-title">
+          {certification.title}
+        </h2>
+
+        <p className="cert-card-meta">
+          {totalModules} modules · {certification.level || 'Beginner'}
+        </p>
+
+        {/* Completion Status */}
+        <label className="cert-completed-checkbox">
+
+          <input
+            type="checkbox"
+            checked={isCompleted}
+            readOnly
+            aria-label="Certification completed"
+          />
+
+          <span>Mark as completed</span>
+
+        </label>
+
+        {/* Progress */}
+        <div className="cert-card-progress">
+
+          <div
+            className="cert-progress-track"
+            role="progressbar"
+            aria-label={`${certification.title} progress`}
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+
+            <div
+              className="cert-progress-fill"
+              style={{ width: `${percent}%` }}
+            />
+
+          </div>
+
+          <span className="cert-progress-percent">
+            {percent}%
+          </span>
+
+        </div>
+
+        {/* Navigation */}
+        <Button
+          variant="outline"
+          block
+          onClick={onOpen}
+          className="cert-path-button"
+        >
+          {hasStarted ? 'Continue path' : 'Start path'}
+
+          <ArrowRight size={17} />
+
         </Button>
+
       </div>
+
     </Card>
   );
 }

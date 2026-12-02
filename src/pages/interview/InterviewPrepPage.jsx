@@ -1,159 +1,448 @@
-import React, { useMemo, useState } from 'react';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, BookOpen, Search, Sparkles } from 'lucide-react';
-import { CLIENT_ACCOUNTS, INTERVIEW_LEVELS, TECHNOLOGIES } from '../../data/questions';
+
+import {
+  ArrowRight,
+  Plus,
+  Search,
+  Download,
+  ChevronDown,
+  FileSpreadsheet,
+  FileText,
+  File
+} from 'lucide-react';
+
+import * as XLSX from 'xlsx';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
+import {
+  CLIENT_ACCOUNTS,
+  INTERVIEW_LEVELS,
+  TECHNOLOGIES
+} from '../../data/questions';
+
 import { useApp } from '../../context/AppContext';
-import { FilterChipGroup } from '../../components/interview/FilterChipGroup';
 import { Button } from '../../components/common/Button';
-import { Card } from '../../components/common/Card';
+import { QuestionListItem } from '../../components/interview/QuestionListItem';
 import '../../components/interview/interview.css';
 
 export function InterviewPrepPage() {
   const { questions } = useApp();
   const navigate = useNavigate();
 
-  const [level, setLevel] = useState('L4');
-  const [technology, setTechnology] = useState('Spring Boot');
-  const [account, setAccount] = useState('MBRDI');
-  const [keyword, setKeyword] = useState('');
+  const [search, setSearch] = useState('');
+  const [technology, setTechnology] = useState('All');
+  const [account, setAccount] = useState('All');
+  const [level, setLevel] = useState('All');
 
-  const matchingCount = useMemo(() => {
+  // Download dropdown state
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const downloadRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        downloadRef.current &&
+        !downloadRef.current.contains(event.target)
+      ) {
+        setDownloadOpen(false);
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setDownloadOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  // Filter questions
+  const filteredQuestions = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
     return questions.filter((q) => {
-      if (level !== 'All' && q.level !== level) return false;
       if (technology !== 'All' && q.technology !== technology) return false;
       if (account !== 'All' && q.account !== account) return false;
-      if (keyword.trim() && !q.question.toLowerCase().includes(keyword.trim().toLowerCase())) {
-        return false;
-      }
-      return true;
-    }).length;
-  }, [questions, level, technology, account, keyword]);
+      if (level !== 'All' && q.level !== level) return false;
 
-  const handleContinue = (e) => {
-    e.preventDefault();
-    const params = new URLSearchParams();
-    if (level !== 'All') params.set('level', level);
-    if (technology !== 'All') params.set('technology', technology);
-    if (account !== 'All') params.set('account', account);
-    if (keyword.trim()) params.set('q', keyword.trim());
-    navigate(`/interview/repository?${params.toString()}`);
+      if (query) {
+        const searchable = [
+          q.question,
+          q.suggestedAnswer,
+          q.technology,
+          q.account,
+          q.level,
+          ...(q.tags || [])
+        ].filter(Boolean).join(' ').toLowerCase();
+
+        if (!searchable.includes(query)) return false;
+      }
+
+      return true;
+    });
+  }, [questions, search, technology, account, level]);
+
+  // Export data
+  const exportHeaders = [
+    'Question',
+    'Technology',
+    'Account',
+    'Designation',
+    'Difficulty',
+    'Suggested Answer'
+  ];
+
+  const exportRows = filteredQuestions.map((q) => [
+    q.question,
+    q.technology,
+    q.account,
+    q.designation || q.level,
+    q.difficulty,
+    q.suggestedAnswer
+  ]);
+
+  // Download CSV
+  const downloadCSV = () => {
+    const escapeCSV = (value) =>
+      `"${String(value ?? '').replace(/"/g, '""')}"`;
+
+    const csv = [exportHeaders, ...exportRows]
+      .map((row) => row.map(escapeCSV).join(','))
+      .join('\r\n');
+
+    const blob = new Blob(['\uFEFF' + csv], {
+      type: 'text/csv;charset=utf-8;'
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = 'interview-questions.csv';
+    link.click();
+
+    URL.revokeObjectURL(url);
+  };
+
+  // Download Excel
+  const downloadExcel = () => {
+    const worksheet = XLSX.utils.aoa_to_sheet([
+      exportHeaders,
+      ...exportRows
+    ]);
+
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(
+      workbook,
+      worksheet,
+      'Interview Questions'
+    );
+
+    XLSX.writeFile(workbook, 'interview-questions.xlsx');
+  };
+
+  // Download PDF
+  const downloadPDF = () => {
+    const doc = new jsPDF('landscape');
+
+    doc.setFontSize(16);
+    doc.text('Interview Question Repository', 14, 15);
+
+    autoTable(doc, {
+      head: [exportHeaders],
+      body: exportRows,
+      startY: 22,
+      styles: {
+        fontSize: 8,
+        cellPadding: 3,
+        overflow: 'linebreak'
+      },
+      headStyles: {
+        fillColor: [134, 188, 37]
+      }
+    });
+
+    doc.save('interview-questions.pdf');
+  };
+
+  // Clear filters
+  const clearFilters = () => {
+    setSearch('');
+    setTechnology('All');
+    setAccount('All');
+    setLevel('All');
   };
 
   return (
-    <div className="page-container">
-      <div className="page-header">
+    <div className="page-container interview-dashboard">
+
+      <header className="interview-heading">
         <div>
-          <h1 className="page-title">Interview Prep</h1>
-          <p className="page-subtitle">
-            Choose your target interview level, technology domain, and client account to browse verified questions.
+          <span className="interview-eyebrow">INTERVIEW PREP</span>
+
+          <h1>Practice questions that matter.</h1>
+
+          <p>
+            Prepare for client interviews with questions shared by employees
+            across different technologies and accounts.
           </p>
         </div>
-        <Button variant="outline" onClick={() => navigate('/interview/mock-test')}>
-          <Sparkles size={14} />
-          Mock Test & AI Analysis
+
+        <Button
+          variant="primary"
+          onClick={() => navigate('/contribute')}
+        >
+          <Plus size={16} />
+          Contribute Question
         </Button>
-      </div>
+      </header>
 
-      <div className="grid-2" style={{ gridTemplateColumns: '1.5fr 1fr', alignItems: 'start' }}>
-        <Card>
-          <form onSubmit={handleContinue}>
-            <div className="filter-section">
-              <FilterChipGroup
-                label="Level"
-                options={INTERVIEW_LEVELS}
-                selected={level}
-                onSelect={setLevel}
-              />
+      <section className="interview-filter-panel">
 
-              <FilterChipGroup
-                label="Technology / Domain"
-                options={TECHNOLOGIES}
-                selected={technology}
-                onSelect={setTechnology}
-              />
+        <div className="interview-search">
+          <Search size={18} />
 
-              <FilterChipGroup
-                label="Client Account"
-                options={CLIENT_ACCOUNTS}
-                selected={account}
-                onSelect={setAccount}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="prep-keyword">
-                Keyword (optional)
-              </label>
-              <div className="cert-search-bar" style={{ marginBottom: 0 }}>
-                <Search size={14} className="cert-search-icon" />
-                <input
-                  id="prep-keyword"
-                  type="search"
-                  className="form-control"
-                  placeholder="e.g., Spring Boot, Kubernetes, REST, Terraform..."
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <span style={{ fontSize: 12, fontWeight: 600 }}>
-                {matchingCount} matching question{matchingCount === 1 ? '' : 's'} found
-              </span>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setLevel('All');
-                    setTechnology('All');
-                    setAccount('All');
-                    setKeyword('');
-                  }}
-                >
-                  View All ({questions.length})
-                </Button>
-                <Button type="submit" variant="primary">
-                  Search / Continue
-                  <ArrowRight size={14} />
-                </Button>
-              </div>
-            </div>
-          </form>
-        </Card>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Card>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <BookOpen size={17} color="#86BC25" />
-              <h2 className="section-title" style={{ marginBottom: 0 }}>
-                Question Repository
-              </h2>
-            </div>
-            <p style={{ color: 'var(--color-text-muted)', marginBottom: 14 }}>
-              Browse all {questions.length} peer-contributed and admin-approved questions across Sony, MBRDI, Caterpillar, and Unilever.
-            </p>
-            <Button variant="dark" block onClick={() => navigate('/interview/repository')}>
-              Browse Full Repository
-            </Button>
-          </Card>
-
-          <Card>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Sparkles size={17} color="#86BC25" />
-              <h2 className="section-title" style={{ marginBottom: 0 }}>
-                Take Mock Test & AI Review
-              </h2>
-            </div>
-            <p style={{ color: 'var(--color-text-muted)', marginBottom: 14 }}>
-              Test your readiness with scenario MCQs, get instant score analysis, spot weak areas, and practice similar questions.
-            </p>
-            <Button variant="outline" block onClick={() => navigate('/interview/mock-test')}>
-              Start Mock Test
-            </Button>
-          </Card>
+          <input
+            type="search"
+            placeholder="Search questions or technologies..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search questions"
+          />
         </div>
+
+        <div className="interview-filter-controls">
+
+          <select
+            value={technology}
+            onChange={(e) => setTechnology(e.target.value)}
+            aria-label="Filter by technology"
+          >
+            <option value="All">All Technologies</option>
+
+            {TECHNOLOGIES.filter((v) => v !== 'All').map((v) => (
+              <option key={v} value={v}>{v}</option>
+            ))}
+          </select>
+
+          <select
+            value={account}
+            onChange={(e) => setAccount(e.target.value)}
+            aria-label="Filter by account"
+          >
+            <option value="All">All Accounts</option>
+
+            {CLIENT_ACCOUNTS.filter((v) => v !== 'All').map((v) => (
+              <option key={v} value={v}>{v}</option>
+            ))}
+          </select>
+
+          <select
+            value={level}
+            onChange={(e) => setLevel(e.target.value)}
+            aria-label="Filter by designation"
+          >
+            <option value="All">All Designations</option>
+
+            {INTERVIEW_LEVELS.filter((v) => v !== 'All').map((v) => (
+              <option key={v} value={v}>{v}</option>
+            ))}
+          </select>
+
+        </div>
+      </section>
+
+      <section className="interview-results">
+
+        <div className="interview-results-heading">
+
+          <div>
+            <h2>Interview Questions</h2>
+
+            <p>
+              Showing {filteredQuestions.length} of {questions.length} questions
+            </p>
+          </div>
+
+          <div className="interview-results-actions">
+
+            <button
+              type="button"
+              className="interview-clear-button"
+              onClick={clearFilters}
+            >
+              Clear filters
+            </button>
+
+            {/* Download Dropdown */}
+
+            <div
+              className="interview-download-dropdown"
+              ref={downloadRef}
+            >
+
+              <button
+                type="button"
+                className="interview-download-main"
+                onClick={() => setDownloadOpen((prev) => !prev)}
+                aria-expanded={downloadOpen}
+                aria-haspopup="true"
+              >
+                <Download size={16} />
+
+                Download
+
+                <ChevronDown
+                  size={15}
+                  className={
+                    downloadOpen ? 'download-chevron-open' : ''
+                  }
+                />
+              </button>
+
+              {downloadOpen && (
+                <div className="interview-download-menu">
+
+                  <div className="download-menu-heading">
+                    Choose a format
+                  </div>
+
+                  {/* Excel */}
+
+                  <button
+                    type="button"
+                    className="download-option"
+                    onClick={() => {
+                      downloadExcel();
+                      setDownloadOpen(false);
+                    }}
+                  >
+                    <span className="download-option-icon excel-icon">
+                      <FileSpreadsheet size={19} />
+                    </span>
+
+                    <span className="download-option-content">
+                      <strong>Excel</strong>
+                      <small>Editable spreadsheet</small>
+                    </span>
+
+                    <span className="download-extension">
+                      .xlsx
+                    </span>
+                  </button>
+
+                  {/* PDF */}
+
+                  <button
+                    type="button"
+                    className="download-option"
+                    onClick={() => {
+                      downloadPDF();
+                      setDownloadOpen(false);
+                    }}
+                  >
+                    <span className="download-option-icon pdf-icon">
+                      <FileText size={19} />
+                    </span>
+
+                    <span className="download-option-content">
+                      <strong>PDF</strong>
+                      <small>Print-ready document</small>
+                    </span>
+
+                    <span className="download-extension">
+                      .pdf
+                    </span>
+                  </button>
+
+                  {/* CSV */}
+
+                  <button
+                    type="button"
+                    className="download-option"
+                    onClick={() => {
+                      downloadCSV();
+                      setDownloadOpen(false);
+                    }}
+                  >
+                    <span className="download-option-icon csv-icon">
+                      <File size={19} />
+                    </span>
+
+                    <span className="download-option-content">
+                      <strong>CSV</strong>
+                      <small>Plain data, any tool</small>
+                    </span>
+
+                    <span className="download-extension">
+                      .csv
+                    </span>
+                  </button>
+
+                </div>
+              )}
+
+            </div>
+
+          </div>
+        </div>
+
+        {filteredQuestions.length > 0 ? (
+          <div className="question-list">
+
+            {filteredQuestions.map((item) => (
+              <QuestionListItem
+                key={item.id}
+                item={item}
+                onOpenDetail={() =>
+                  navigate(`/interview/question/${item.id}`)
+                }
+              />
+            ))}
+
+          </div>
+        ) : (
+          <div className="interview-empty">
+
+            <Search size={25} />
+
+            <h3>No questions found</h3>
+
+            <p>Try changing your search or filters.</p>
+
+            <Button variant="outline" onClick={clearFilters}>
+              Clear filters
+            </Button>
+
+          </div>
+        )}
+
+      </section>
+
+      <div className="interview-bottom-link">
+
+        <button
+          type="button"
+          onClick={() => navigate('/interview/mock-test')}
+        >
+          Prepare with Mock Test & AI Analysis
+
+          <ArrowRight size={16} />
+        </button>
+
       </div>
+
     </div>
   );
 }

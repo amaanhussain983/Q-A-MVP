@@ -1,30 +1,94 @@
+
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Bot, CheckCircle2, ChevronRight, ExternalLink, FileText, Lock, Play } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bot,
+  Check,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileText,
+  Lock,
+  Sparkles,
+  Play
+} from 'lucide-react';
+
 import { CERTIFICATIONS } from '../../data/certifications';
 import { useApp } from '../../context/AppContext';
-import { Button } from '../../components/common/Button';
-import { Badge } from '../../components/common/Badge';
 import '../../components/certification/certification.css';
 
 const CONTENT_TABS = ['Video', 'PDF', 'Notes', 'Links'];
 
+function getSavedLessons(certId, moduleId) {
+  try {
+    return JSON.parse(
+      localStorage.getItem(`completed-lessons-${certId}-${moduleId}`) || '[]'
+    );
+  } catch {
+    return [];
+  }
+}
+
 export function ModuleDetailsPage() {
   const { certId, moduleId } = useParams();
   const navigate = useNavigate();
-  const { certProgress, markModuleContentComplete, openAiAssistant, addRecentItem } = useApp();
 
-  const cert = CERTIFICATIONS.find((c) => c.id === certId) || CERTIFICATIONS[0];
-  const mod = cert.modules.find((m) => m.id === moduleId) || cert.modules[0];
-  const modProgress = certProgress[cert.id]?.[mod.id] || { unlocked: mod.order === 1 };
+  const {
+    certProgress,
+    markModuleContentComplete,
+    openAiAssistant,
+    addRecentItem
+  } = useApp();
 
-  const [activeTopicId, setActiveTopicId] = useState(mod.topics[0]?.id);
+  const cert =
+    CERTIFICATIONS.find((c) => c.id === certId) || CERTIFICATIONS[0];
+
+  const mod =
+    cert.modules.find((m) => m.id === moduleId) || cert.modules[0];
+
+  const topics = mod.topics || [];
+
+  const [activeTopicId, setActiveTopicId] = useState(
+    topics[0]?.id
+  );
+
   const [activeTab, setActiveTab] = useState('Video');
   const [videoPlaying, setVideoPlaying] = useState(false);
 
+  const [completedLessons, setCompletedLessons] = useState(
+    () => getSavedLessons(cert.id, mod.id)
+  );
+
+  const modProgress = certProgress[cert.id]?.[mod.id] || {
+    unlocked: mod.order === 1,
+    contentCompleted: false
+  };
+
+  const activeIndex = Math.max(
+    0,
+    topics.findIndex((topic) => topic.id === activeTopicId)
+  );
+
+  const activeTopic = topics[activeIndex] || topics[0];
+
+  const completedCount = completedLessons.length;
+
+  const lessonProgress = topics.length
+    ? Math.round((completedCount / topics.length) * 100)
+    : 0;
+
+  const isLessonCompleted = completedLessons.includes(activeTopic?.id);
+
+  const isLastLesson = activeIndex === topics.length - 1;
+
   useEffect(() => {
-    setActiveTopicId(mod.topics[0]?.id);
+    setActiveTopicId(topics[0]?.id);
+    setActiveTab('Video');
     setVideoPlaying(false);
+    setCompletedLessons(getSavedLessons(cert.id, mod.id));
+
     addRecentItem({
       id: `rec-${mod.id}`,
       type: 'module',
@@ -32,92 +96,250 @@ export function ModuleDetailsPage() {
       subtitle: mod.summary,
       path: `/certifications/${cert.id}/modules/${mod.id}`
     });
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cert.id, mod.id]);
 
+  const handleSelectLesson = (topic) => {
+    setActiveTopicId(topic.id);
+    setActiveTab('Video');
+    setVideoPlaying(false);
+  };
+
+  const toggleLessonCompletion = (topic) => {
+    if (!topic) return;
+
+    const nextCompleted = completedLessons.includes(topic.id)
+      ? completedLessons.filter((id) => id !== topic.id)
+      : [...completedLessons, topic.id];
+
+    setCompletedLessons(nextCompleted);
+
+    localStorage.setItem(
+      `completed-lessons-${cert.id}-${mod.id}`,
+      JSON.stringify(nextCompleted)
+    );
+
+    if (nextCompleted.length === topics.length && topics.length > 0) {
+      markModuleContentComplete(cert.id, mod.id);
+    }
+  };
+
+  const handleMarkComplete = () => {
+    toggleLessonCompletion(activeTopic);
+  };
+
+  const handleNextLesson = () => {
+    if (isLastLesson) {
+      navigate(
+        `/certifications/${cert.id}/modules/${mod.id}/assessment`
+      );
+      return;
+    }
+
+    const nextTopic = topics[activeIndex + 1];
+
+    setActiveTopicId(nextTopic.id);
+    setActiveTab('Video');
+    setVideoPlaying(false);
+  };
+
+  const handleAskAI = () => {
+    openAiAssistant({
+      title: `${cert.code} · ${mod.title} · ${activeTopic?.title}`,
+      topic: activeTopic?.title,
+      mode: 'assessment'
+    });
+  };
+
   if (!modProgress.unlocked) {
     return (
-      <div className="page-container">
-        <div className="card" style={{ maxWidth: 520, margin: '24px auto', textAlign: 'center' }}>
-          <Lock size={28} color="#777777" style={{ marginBottom: 8 }} />
-          <h1 className="page-title" style={{ marginBottom: 8 }}>
-            Module {mod.order}: {mod.title} is Locked
-          </h1>
-          <p style={{ color: 'var(--color-text-muted)', marginBottom: 16 }}>
-            Pass the previous module assessment with at least {cert.passScore}% to unlock this module.
+      <div className="lesson-locked-page">
+        <div className="lesson-locked-card">
+          <Lock size={32} />
+          <h1>Module {mod.order}: {mod.title} is locked</h1>
+          <p>
+            Pass the previous module assessment with at least
+            {' '}{cert.passScore}% to unlock this module.
           </p>
-          <Button variant="dark" onClick={() => navigate(`/certifications/${cert.id}`)}>
-            Back to {cert.code} Modules
-          </Button>
+          <button
+            className="lesson-primary-button"
+            onClick={() => navigate(`/certifications/${cert.id}`)}
+          >
+            Back to modules
+          </button>
         </div>
       </div>
     );
   }
 
-  const activeTopic = mod.topics.find((t) => t.id === activeTopicId) || mod.topics[0];
-
   return (
-    <div className="page-container">
-      <nav className="breadcrumb" aria-label="Breadcrumb">
-        <Link to="/certifications" className="breadcrumb-link">
-          Certifications
-        </Link>
-        <ChevronRight size={13} />
-        <Link to={`/certifications/${cert.id}`} className="breadcrumb-link">
-          {cert.code}
-        </Link>
-        <ChevronRight size={13} />
-        <span>
-          Module {mod.order}: {mod.title}
-        </span>
-      </nav>
+    <div className="lesson-page">
 
-      <div className="module-details-layout">
-        <aside className="topic-sidebar" aria-label="Module topic sections">
-          <div className="topic-sidebar-heading">Module {mod.order}</div>
-          <div className="topic-nav-list">
-            {mod.topics.map((topic) => (
-              <button
+      {/* LEFT SIDEBAR */}
+      <aside className="lesson-sidebar">
+
+        <button
+          className="lesson-back-button"
+          onClick={() => navigate(`/certifications/${cert.id}`)}
+        >
+          <ArrowLeft size={18} />
+          Back to modules
+        </button>
+
+        <div className="lesson-sidebar-module">
+          <span>MODULE {mod.order}</span>
+          <h2>{mod.title}</h2>
+        </div>
+
+        <div className="lesson-sidebar-progress">
+          <div className="lesson-progress-info">
+            <span>
+              {completedCount} of {topics.length} lessons
+            </span>
+            <strong>{lessonProgress}%</strong>
+          </div>
+
+          <div className="lesson-progress-track">
+            <div
+              className="lesson-progress-fill"
+              style={{ width: `${lessonProgress}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="lesson-sidebar-list">
+          {topics.map((topic, index) => {
+            const completed = completedLessons.includes(topic.id);
+            const active = activeTopic?.id === topic.id;
+
+            return (
+              <div
                 key={topic.id}
-                type="button"
-                className={`topic-nav-btn ${
-                  activeTopic?.id === topic.id ? 'topic-nav-btn-active' : ''
-                }`}
-                onClick={() => {
-                  setActiveTopicId(topic.id);
-                  setVideoPlaying(false);
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  width: '100%'
                 }}
               >
-                {topic.title}
-              </button>
-            ))}
-          </div>
-        </aside>
+                <button
+                  className={`lesson-sidebar-item ${
+                    active ? 'lesson-sidebar-item-active' : ''
+                  }`}
+                  onClick={() => handleSelectLesson(topic)}
+                  style={{
+                    flex: 1,
+                    minWidth: 0
+                  }}
+                >
+                  <span
+                    className={`lesson-sidebar-number ${
+                      completed ? 'lesson-number-completed' : ''
+                    }`}
+                  >
+                    {completed ? (
+                      <Check size={15} />
+                    ) : (
+                      index + 1
+                    )}
+                  </span>
 
-        <section className="card">
-          <div className="page-header" style={{ marginBottom: 12 }}>
-            <div>
-              <h1 className="page-title">{mod.title}</h1>
-              <p className="page-subtitle">
-                Topic: <strong>{activeTopic?.title}</strong> · {activeTopic?.duration}
-              </p>
+                  <span className="lesson-sidebar-item-content">
+                    <strong>{topic.title}</strong>
+                    <small>{topic.duration || 'Lesson'}</small>
+                  </span>
+                </button>
+
+                {/* Lesson completion tick */}
+                <button
+                  type="button"
+                  aria-label={
+                    completed
+                      ? `Mark ${topic.title} as incomplete`
+                      : `Mark ${topic.title} as completed`
+                  }
+                  title={completed ? 'Completed' : 'Mark as completed'}
+                  onClick={() => toggleLessonCompletion(topic)}
+                  style={{
+                    width: 30,
+                    height: 30,
+                    minWidth: 30,
+                    borderRadius: '50%',
+                    border: completed
+                      ? '1px solid #86bc25'
+                      : '1px solid #d1d5db',
+                    background: completed ? '#86bc25' : '#e5e7eb',
+                    color: completed ? '#ffffff' : '#6b7280',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    padding: 0
+                  }}
+                >
+                  <Check size={15} strokeWidth={2.5} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </aside>
+
+      {/* MAIN LESSON CONTENT */}
+      <main className="lesson-main">
+
+        <div className="lesson-main-inner">
+
+          {/* LESSON HEADER */}
+          <div className="lesson-header">
+
+            <div className="lesson-heading-content">
+              <span className="lesson-eyebrow">
+                LESSON {activeIndex + 1} OF {topics.length}
+              </span>
+
+              <h1>{activeTopic?.title}</h1>
             </div>
-            {modProgress.contentCompleted && (
-              <Badge variant="success">
-                <CheckCircle2 size={12} />
-                Marked Completed
-              </Badge>
-            )}
+
+            <div className="lesson-header-actions">
+
+              <label className="lesson-complete-control">
+                <input
+                  type="checkbox"
+                  checked={isLessonCompleted}
+                  onChange={handleMarkComplete}
+                />
+                <span>Mark as completed</span>
+              </label>
+
+              {isLessonCompleted && (
+                <span className="lesson-completed-badge">
+                  COMPLETED
+                </span>
+              )}
+
+              <button
+                className="lesson-next-button"
+                onClick={handleNextLesson}
+              >
+                {isLastLesson ? 'Take assessment' : 'Next lesson'}
+                <ArrowRight size={18} />
+              </button>
+
+            </div>
           </div>
 
-          <div className="content-tab-row" role="tablist" aria-label="Learning material formats">
+          {/* CONTENT TABS */}
+          <div className="lesson-tabs" role="tablist">
             {CONTENT_TABS.map((tab) => (
               <button
                 key={tab}
-                type="button"
                 role="tab"
                 aria-selected={activeTab === tab}
-                className={`chip ${activeTab === tab ? 'chip-active' : ''}`}
+                className={`lesson-tab ${
+                  activeTab === tab ? 'lesson-tab-active' : ''
+                }`}
                 onClick={() => setActiveTab(tab)}
               >
                 {tab}
@@ -125,139 +347,181 @@ export function ModuleDetailsPage() {
             ))}
           </div>
 
+          {/* VIDEO */}
           {activeTab === 'Video' && (
-            <div>
-              <div className="video-player-placeholder">
+            <div className="lesson-video-section">
+
+              <div className="lesson-video-player">
                 <button
-                  type="button"
-                  className="play-circle-btn"
-                  onClick={() => setVideoPlaying((p) => !p)}
-                  aria-label={videoPlaying ? 'Pause lesson preview' : 'Play lesson preview'}
+                  className="lesson-play-button"
+                  onClick={() => setVideoPlaying(!videoPlaying)}
+                  aria-label={videoPlaying ? 'Pause lesson' : 'Play lesson'}
                 >
-                  <Play size={20} fill={videoPlaying ? '#86BC25' : 'none'} />
+                  {videoPlaying ? (
+                    <span className="lesson-pause-icon">Ⅱ</span>
+                  ) : (
+                    <Play size={25} fill="currentColor" />
+                  )}
                 </button>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>{activeTopic?.videoTitle}</div>
-                <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
-                  {videoPlaying
-                    ? `Playing lesson preview (${activeTopic?.videoDuration}) — Review key takeaways below.`
-                    : `Video lesson · Duration ${activeTopic?.videoDuration}`}
-                </div>
-              </div>
-              <h2 className="section-title">Lesson Summary</h2>
-              <ul style={{ paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {activeTopic?.notes.map((line, i) => (
-                  <li key={i}>{line}</li>
-                ))}
-              </ul>
-            </div>
-          )}
 
-          {activeTab === 'PDF' && (
-            <div className="card" style={{ backgroundColor: 'var(--color-surface)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                <FileText size={20} color="#86BC25" />
-                <div>
-                  <div style={{ fontWeight: 700 }}>{activeTopic?.pdfTitle}</div>
-                  <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
-                    {activeTopic?.pdfSummary}
+                <span className="lesson-video-duration">
+                  {activeTopic?.videoDuration || '08:24'}
+                </span>
+              </div>
+
+              <div className="lesson-article">
+
+                <h2>{activeTopic?.title}</h2>
+
+                {activeTopic?.notes?.[0] && (
+                  <p>{activeTopic.notes[0]}</p>
+                )}
+
+                {activeTopic?.keyPoints?.[0] && (
+                  <div className="lesson-key-takeaway">
+                    <strong>Key takeaway</strong>
+                    <p>{activeTopic.keyPoints[0]}</p>
                   </div>
-                </div>
+                )}
+
+                {activeTopic?.notes?.length > 1 && (
+                  <div className="lesson-extra-content">
+                    <h2>Why this matters</h2>
+
+                    {activeTopic.notes.slice(1).map((note, index) => (
+                      <p key={index}>{note}</p>
+                    ))}
+                  </div>
+                )}
+
+                {activeTopic?.keyPoints?.length > 1 && (
+                  <div className="lesson-extra-content">
+                    <h2>Important points</h2>
+                    <ul>
+                      {activeTopic.keyPoints.slice(1).map((point, index) => (
+                        <li key={index}>{point}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
               </div>
-              <p style={{ color: 'var(--color-text-muted)', marginBottom: 12 }}>
-                Preview mode: Key study highlights extracted from the module workbook:
+            </div>
+          )}
+
+          {/* PDF */}
+          {activeTab === 'PDF' && (
+            <div className="lesson-resource-panel">
+              <FileText size={28} />
+
+              <h2>{activeTopic?.pdfTitle || 'Lesson PDF'}</h2>
+
+              <p>
+                {activeTopic?.pdfSummary ||
+                  'Study the PDF material for this lesson.'}
               </p>
-              <ul style={{ paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {activeTopic?.keyPoints.map((pt, i) => (
-                  <li key={i}>{pt}</li>
+
+              <h3>Key study points</h3>
+
+              <ul>
+                {activeTopic?.keyPoints?.map((point, index) => (
+                  <li key={index}>{point}</li>
                 ))}
               </ul>
             </div>
           )}
 
+          {/* NOTES */}
           {activeTab === 'Notes' && (
-            <div>
-              <h2 className="section-title">Structured Study Notes</h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-                {activeTopic?.notes.map((line, i) => (
-                  <p key={i}>{line}</p>
-                ))}
-              </div>
-              <div className="alert alert-info" style={{ marginBottom: 0 }}>
-                <div>
-                  <strong>Key Exam Takeaways</strong>
-                  <ul style={{ paddingLeft: 18, marginTop: 6 }}>
-                    {activeTopic?.keyPoints.map((pt, i) => (
-                      <li key={i}>{pt}</li>
-                    ))}
-                  </ul>
-                </div>
+            <div className="lesson-article lesson-notes-panel">
+              <h2>Study Notes</h2>
+
+              {activeTopic?.notes?.map((note, index) => (
+                <p key={index}>{note}</p>
+              ))}
+
+              <div className="lesson-key-takeaway">
+                <strong>Key exam takeaways</strong>
+                <ul>
+                  {activeTopic?.keyPoints?.map((point, index) => (
+                    <li key={index}>{point}</li>
+                  ))}
+                </ul>
               </div>
             </div>
           )}
 
+          {/* LINKS */}
           {activeTab === 'Links' && (
-            <div>
-              <h2 className="section-title">Reference Links</h2>
-              {activeTopic?.links && activeTopic.links.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {activeTopic.links.map((lnk) => (
-                    <a
-                      key={lnk.label}
-                      href={lnk.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="recent-item"
-                    >
-                      <span style={{ fontWeight: 600 }}>{lnk.label}</span>
-                      <ExternalLink size={14} color="#596069" />
-                    </a>
-                  ))}
-                </div>
+            <div className="lesson-resource-panel">
+              <h2>Reference Links</h2>
+
+              {activeTopic?.links?.length > 0 ? (
+                activeTopic.links.map((link) => (
+                  <a
+                    key={link.label}
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="lesson-reference-link"
+                  >
+                    {link.label}
+                    <ExternalLink size={16} />
+                  </a>
+                ))
               ) : (
-                <p style={{ color: 'var(--color-text-muted)' }}>
-                  No external documentation links required for this topic. Review the Study Notes tab
-                  before starting the assessment.
-                </p>
+                <p>No reference links available for this lesson.</p>
               )}
             </div>
           )}
 
-          <div className="module-action-bar">
-            <Button
-              variant="primary"
+          {/* MODULE ASSESSMENT - BOTTOM */}
+          <section className="lesson-assessment-card">
+
+            <div className="lesson-assessment-info">
+              <span>READY TO CHECK YOUR KNOWLEDGE?</span>
+
+              <h2>Module assessment</h2>
+
+              <p>
+                {mod.questions?.length || 10} questions
+                {' · '}
+                {mod.assessmentDuration || 15} minutes
+                {' · '}
+                {cert.passScore}% to pass
+              </p>
+            </div>
+
+            <button
+              className="lesson-assessment-button"
               onClick={() =>
-                openAiAssistant({
-                  title: `${cert.code} · ${mod.title} (${activeTopic?.title})`,
-                  topic: activeTopic?.title,
-                  mode: 'assessment'
-                })
+                navigate(
+                  `/certifications/${cert.id}/modules/${mod.id}/assessment`
+                )
               }
             >
-              <Bot size={15} />
-              Ask AI
-            </Button>
+              Take assessment
+              <ArrowRight size={19} />
+            </button>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <Button
-                variant="outline"
-                onClick={() => markModuleContentComplete(cert.id, mod.id)}
-                disabled={modProgress.contentCompleted}
-              >
-                <CheckCircle2 size={14} />
-                {modProgress.contentCompleted ? 'Completed' : 'Mark as completed'}
-              </Button>
-              <Button
-                variant="dark"
-                onClick={() =>
-                  navigate(`/certifications/${cert.id}/modules/${mod.id}/assessment`)
-                }
-              >
-                Start Assessment
-              </Button>
-            </div>
-          </div>
-        </section>
-      </div>
+          </section>
+
+        </div>
+      </main>
+
+      {/* FLOATING ASK AI */}
+      <button
+        className="lesson-ai-floating-button"
+        onClick={handleAskAI}
+      >
+      <Sparkles size={18} />        
+       Ask AI
+      </button>
+
     </div>
   );
+}
+
+function SparklesIcon() {
+  return <Bot size={18} />;
 }

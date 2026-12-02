@@ -13,6 +13,7 @@ import { InterviewPrepPage } from './pages/interview/InterviewPrepPage';
 import { QuestionRepositoryPage } from './pages/interview/QuestionRepositoryPage';
 import { AiMockTestPage } from './pages/interview/AiMockTestPage';
 import { QuestionContributionPage } from './pages/interview/QuestionContributionPage';
+import { MyContributionsPage } from './pages/interview/MyContributionsPage';
 import { AdminReviewQueuePage } from './pages/admin/AdminReviewQueuePage';
 import { AdminApprovalPage } from './pages/admin/AdminApprovalPage';
 import { AdminContentPage } from './pages/admin/AdminContentPage';
@@ -75,6 +76,8 @@ export default function App() {
               element={<AiMockTestPage mode="mock-test" />}
             />
             <Route path="/contribute" element={<QuestionContributionPage />} />
+            <Route path="/contribute/my-contributions" element={<MyContributionsPage />}
+/>
 
             {/* Admin Reviewer Screens 12-13 */}
             <Route path="/admin/review" element={<AdminReviewQueuePage />} />
