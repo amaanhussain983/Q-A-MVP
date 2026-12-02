@@ -1,46 +1,67 @@
+
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Award, BookOpen, Clock, FilePlus2, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  Clock,
+  FilePlus2,
+  Sparkles,
+  Users
+} from 'lucide-react';
+
 import { useApp } from '../../context/AppContext';
 import { CERTIFICATIONS } from '../../data/certifications';
 import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { ProgressBar } from '../../components/common/ProgressBar';
 import { Badge } from '../../components/common/Badge';
+
 import './dashboard.css';
 
 export function EmployeeDashboardPage() {
   const { user, certProgress, submissions, recentItems } = useApp();
   const navigate = useNavigate();
 
-  // Compute learning metrics dynamically from state
   let activeCertsCount = 0;
+  let modulesPassedCount = 0;
   const scores = [];
   let continueTarget = null;
 
   CERTIFICATIONS.forEach((cert) => {
     const modMap = certProgress[cert.id] || {};
-    const completedCount = cert.modules.filter((m) => modMap[m.id]?.assessmentPassed).length;
+
+    const completedCount = cert.modules.filter(
+      (module) => modMap[module.id]?.assessmentPassed
+    ).length;
+
+    modulesPassedCount += completedCount;
+
     if (completedCount > 0 || cert.id === 'az-900') {
       activeCertsCount += 1;
     }
 
-    cert.modules.forEach((m) => {
-      if (typeof modMap[m.id]?.bestScore === 'number') {
-        scores.push(modMap[m.id].bestScore);
+    cert.modules.forEach((module) => {
+      if (typeof modMap[module.id]?.bestScore === 'number') {
+        scores.push(modMap[module.id].bestScore);
       }
     });
 
     if (!continueTarget) {
       const nextUnlocked = cert.modules.find(
-        (m) => modMap[m.id]?.unlocked && !modMap[m.id]?.assessmentPassed
+        (module) =>
+          modMap[module.id]?.unlocked &&
+          !modMap[module.id]?.assessmentPassed
       );
+
       if (nextUnlocked) {
-        const pct = Math.round((completedCount / cert.modules.length) * 100);
         continueTarget = {
           cert,
           module: nextUnlocked,
-          percent: pct
+          percent: Math.round(
+            (completedCount / cert.modules.length) * 100
+          )
         };
       }
     }
@@ -48,6 +69,7 @@ export function EmployeeDashboardPage() {
 
   if (!continueTarget) {
     const firstCert = CERTIFICATIONS[0];
+
     continueTarget = {
       cert: firstCert,
       module: firstCert.modules[0],
@@ -57,148 +79,277 @@ export function EmployeeDashboardPage() {
 
   const averageScore =
     scores.length > 0
-      ? Math.round(scores.reduce((sum, s) => sum + s, 0) / scores.length)
+      ? Math.round(
+          scores.reduce((sum, score) => sum + score, 0) / scores.length
+        )
       : 78;
 
   const userContributionsCount = submissions.length;
 
+  const currentDate = new Intl.DateTimeFormat('en-IN', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric'
+  }).format(new Date());
+
+  const firstName = user?.name?.split(' ')[0] || 'there';
+
+  const stats = [
+    {
+      label: 'Certifications in progress',
+      value: activeCertsCount,
+      note: 'Your active learning paths',
+      icon: Award
+    },
+    {
+      label: 'Modules passed',
+      value: modulesPassedCount,
+      note: 'Successfully completed modules',
+      icon: BookOpen
+    },
+    {
+      label: 'Average score',
+      value: `${averageScore}%`,
+      note: `Across ${scores.length} scored modules`,
+      icon: Sparkles
+    },
+    {
+      label: 'Contributions',
+      value: userContributionsCount,
+      note: 'Questions submitted',
+      icon: Users
+    }
+  ];
+
   return (
-    <div className="page-container">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Welcome back, {user?.name || 'John Doe'}</h1>
-          <p className="page-subtitle">
-            Continue your certification track or prepare for upcoming client interviews.
+    <div className="page-container dashboard-page">
+      {/* Welcome header */}
+      <section className="dashboard-welcome">
+        <div className="dashboard-welcome-content">
+          <div className="dashboard-date">{currentDate}</div>
+
+          <h1 className="dashboard-greeting">
+            Good morning, {firstName}.
+          </h1>
+
+          <p className="dashboard-welcome-subtitle">
+            Pick up where you left off or start something new.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => navigate('/interview/mock-test')}>
-          <Sparkles size={14} />
-          Launch Mock Test
-        </Button>
-      </div>
 
-      {/* Primary Two Cards */}
-      <div className="dashboard-hero-cards">
-        <Card className="dashboard-feature-card">
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Award size={18} color="#86BC25" />
-              <h2 className="dashboard-feature-title" style={{ marginBottom: 0 }}>
-                Certification Prep
-              </h2>
-            </div>
-            <p style={{ color: 'var(--color-text-muted)' }}>
-              Structured learning modules, topic notes, and module assessments with sequential unlocking.
-            </p>
-          </div>
-          <div>
-            <Button variant="dark" onClick={() => navigate('/certifications')}>
-              Browse certifications
-            </Button>
-          </div>
-        </Card>
-
-        <Card className="dashboard-feature-card">
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <BookOpen size={18} color="#86BC25" />
-              <h2 className="dashboard-feature-title" style={{ marginBottom: 0 }}>
-                Interview Prep
-              </h2>
-            </div>
-            <p style={{ color: 'var(--color-text-muted)' }}>
-              Past client interview questions filtered by level, technology domain, and client account.
-            </p>
-          </div>
-          <div>
-            <Button variant="dark" onClick={() => navigate('/interview')}>
-              Find questions
-            </Button>
-          </div>
-        </Card>
-      </div>
-
-      {/* Continue Learning */}
-      <h2 className="section-title">Continue learning</h2>
-      <Card className="continue-card">
-        <div className="continue-card-progress">
-          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
-            {continueTarget.cert.code} · Module {continueTarget.module.order}:{' '}
-            {continueTarget.module.title}
-          </div>
-          <ProgressBar
-            value={continueTarget.percent}
-            rightLabel={`${continueTarget.percent}%`}
-            ariaLabel="Active certification progress"
-          />
-        </div>
         <Button
           variant="primary"
-          onClick={() =>
-            navigate(
-              `/certifications/${continueTarget.cert.id}/modules/${continueTarget.module.id}`
-            )
-          }
+          onClick={() => navigate('/interview/mock-test')}
         >
-          Resume
-          <ArrowRight size={14} />
+          <Sparkles size={16} />
+          Start a mock test
         </Button>
-      </Card>
+      </section>
 
-      {/* Learning Progress Summary */}
-      <h2 className="section-title">Learning progress summary</h2>
-      <div className="stats-grid">
-        <Card compact>
-          <div className="stat-card-value">{activeCertsCount}</div>
-          <div className="stat-card-label">Certifications in progress</div>
-        </Card>
-        <Card compact>
-          <div className="stat-card-value">{averageScore}%</div>
-          <div className="stat-card-label">Average assessment score</div>
-        </Card>
-        <Card compact>
-          <div className="stat-card-value">{userContributionsCount}</div>
-          <div className="stat-card-label">Question contributions tracked</div>
-        </Card>
-      </div>
+      {/* Four learning statistics */}
+      <section className="dashboard-stats" aria-label="Learning statistics">
+        {stats.map((stat) => {
+          const Icon = stat.icon;
 
-      {/* Quick Navigation */}
-      <h2 className="section-title">Quick navigation</h2>
-      <div className="quick-nav-grid">
-        <Button variant="outline" size="sm" onClick={() => navigate('/certifications/az-900')}>
-          AZ-900 Modules
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => navigate('/interview/repository')}>
-          Question Repository
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => navigate('/interview/mock-test')}>
-          Mock Test & AI Review
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => navigate('/contribute')}>
-          <FilePlus2 size={14} />
-          Contribute a Question
-        </Button>
-      </div>
-
-      {/* Recently Accessed Content */}
-      <h2 className="section-title">Recently accessed content</h2>
-      <div className="recent-list">
-        {recentItems.map((item) => (
-          <Link key={item.id} to={item.path} className="recent-item">
-            <div>
-              <div style={{ fontWeight: 700, color: 'var(--color-header-text)' }}>{item.title}</div>
-              <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{item.subtitle}</div>
+          return (
+            <div className="dashboard-stat" key={stat.label}>
+              <div className="dashboard-stat-label">{stat.label}</div>
+              <div className="dashboard-stat-value">{stat.value}</div>
+              <div className="dashboard-stat-note">{stat.note}</div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Badge variant="neutral">
-                <Clock size={11} />
-                {item.updatedAt}
-              </Badge>
-              <ArrowRight size={14} color="#596069" />
-            </div>
+          );
+        })}
+      </section>
+
+      {/* Continue learning */}
+      <section className="dashboard-section dashboard-continue-section">
+        <div className="dashboard-section-heading">
+          <div>
+            <h2>Continue learning</h2>
+            <p>Your active certification path</p>
+          </div>
+
+          <Link to="/certifications" className="dashboard-text-link">
+            View all certifications <ArrowRight size={17} />
           </Link>
-        ))}
-      </div>
+        </div>
+
+        <Card className="continue-card">
+          <div className="continue-cert-icon">
+            {continueTarget.cert.code?.split('-')[0] || 'AZ'}
+          </div>
+
+          <div className="continue-card-details">
+            <span className="continue-provider">
+              Microsoft Azure
+            </span>
+
+            <h3>{continueTarget.cert.title}</h3>
+
+            <p>
+              Module {continueTarget.module.order} of{' '}
+              {continueTarget.cert.modules.length}: {continueTarget.module.title}
+            </p>
+
+            <div className="continue-progress-row">
+              <div className="continue-card-progress">
+                <ProgressBar
+                  value={continueTarget.percent}
+                  ariaLabel="Active certification progress"
+                />
+              </div>
+
+              <span className="continue-progress-label">
+                {continueTarget.percent}%
+              </span>
+            </div>
+          </div>
+
+          <Button
+            variant="primary"
+            onClick={() =>
+              navigate(
+                `/certifications/${continueTarget.cert.id}/modules/${continueTarget.module.id}`
+              )
+            }
+          >
+            Resume module <ArrowRight size={16} />
+          </Button>
+        </Card>
+      </section>
+
+      {/* Preparation cards */}
+      <section className="dashboard-section">
+        <h2 className="dashboard-section-title">
+          What would you like to prepare for?
+        </h2>
+
+        <div className="dashboard-hero-cards">
+          <Card className="dashboard-feature-card dashboard-feature-dark">
+            <div className="dashboard-feature-icon">
+              <BookOpen size={21} />
+            </div>
+
+            <div className="dashboard-feature-eyebrow">
+              CERTIFICATION PREP
+            </div>
+
+            <h3>Build knowledge. Earn credentials.</h3>
+
+            <p>
+              Structured learning paths and realistic assessments.
+            </p>
+
+            <button
+              type="button"
+              className="dashboard-feature-link dashboard-feature-link-light"
+              onClick={() => navigate('/certifications')}
+            >
+              Explore certifications <ArrowRight size={18} />
+            </button>
+          </Card>
+
+          <Card className="dashboard-feature-card dashboard-feature-light">
+            <div className="dashboard-feature-icon">
+              <Users size={21} />
+            </div>
+
+            <div className="dashboard-feature-eyebrow">
+              INTERVIEW PREP
+            </div>
+
+            <h3>Practice the questions that matter.</h3>
+
+            <p>
+              Real questions from teams, accounts, and interviews.
+            </p>
+
+            <button
+              type="button"
+              className="dashboard-feature-link"
+              onClick={() => navigate('/interview')}
+            >
+              Browse questions <ArrowRight size={18} />
+            </button>
+          </Card>
+        </div>
+      </section>
+
+      {/* Quick navigation */}
+      <section className="dashboard-section">
+        <h2 className="dashboard-section-title">Quick navigation</h2>
+
+        <div className="quick-nav-grid">
+          <button
+            type="button"
+            className="quick-nav-link"
+            onClick={() => navigate('/certifications/az-900')}
+          >
+            AZ-900 modules
+          </button>
+
+          <button
+            type="button"
+            className="quick-nav-link"
+            onClick={() => navigate('/interview/repository')}
+          >
+            Question repository
+          </button>
+
+          <button
+            type="button"
+            className="quick-nav-link"
+            onClick={() => navigate('/interview/mock-test')}
+          >
+            Mock test and AI review
+          </button>
+
+          <button
+            type="button"
+            className="quick-nav-link"
+            onClick={() => navigate('/contribute')}
+          >
+            <FilePlus2 size={15} />
+            Contribute a question
+          </button>
+        </div>
+      </section>
+
+      {/* Recently accessed */}
+      <section className="dashboard-section dashboard-recent-section">
+        <h2 className="dashboard-section-title">Recently accessed</h2>
+
+        <div className="recent-list">
+          {recentItems.length > 0 ? (
+            recentItems.map((item) => (
+              <Link
+                key={item.id}
+                to={item.path}
+                className="recent-item"
+              >
+                <div className="recent-item-content">
+                  <h3>{item.title}</h3>
+                  <p>{item.subtitle}</p>
+                </div>
+
+                <div className="recent-item-meta">
+                  <span className="recent-item-time">
+                    <Clock size={13} />
+                    {item.updatedAt}
+                  </span>
+
+                  <ArrowRight size={17} />
+                </div>
+              </Link>
+            ))
+          ) : (
+            <div className="dashboard-empty-recent">
+              No recently accessed content yet. Open a certification module
+              or interview question to see it here.
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

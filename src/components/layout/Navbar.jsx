@@ -1,140 +1,175 @@
+
 import React, { useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, ShieldCheck, X } from 'lucide-react';
+import {
+  NavLink,
+  useLocation,
+  useNavigate
+} from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Award,
+  MessageSquare,
+  PlusCircle,
+  ClipboardCheck,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  ShieldCheck,
+  ChevronDown
+} from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import './layout.css';
 
 export function Navbar() {
-  const { user, logout, switchRole, submissions } = useApp();
-  const navigate = useNavigate();
+  const { user, logout, switchRole, submissions = [] } = useApp();
   const location = useLocation();
+  const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const pendingCount = submissions.filter((s) => s.status === 'Pending').length;
-  const isAdminMode = user?.role === 'admin' || location.pathname.startsWith('/admin');
+  const isAdminMode =
+    user?.role === 'admin' || location.pathname.startsWith('/admin');
+
+  const pendingCount = submissions.filter(
+    (item) => item.status === 'Pending'
+  ).length;
 
   const employeeLinks = [
-    { to: '/dashboard', label: 'Home' },
-    { to: '/certifications', label: 'Certifications' },
-    { to: '/interview', label: 'Interview Prep' },
-    { to: '/contribute', label: 'Contribute' }
+    { label: 'Home', path: '/dashboard', icon: LayoutDashboard },
+    { label: 'Certifications', path: '/certifications', icon: Award },
+    { label: 'Interview Prep', path: '/interview', icon: MessageSquare },
+    { label: 'Contribute', path: '/contribute', icon: PlusCircle }
   ];
 
   const adminLinks = [
-    { to: '/admin/review', label: 'Review queue', badge: pendingCount },
-    { to: '/admin/content', label: 'Content' }
+    {
+      label: 'Review Submissions',
+      path: '/admin/review',
+      icon: ClipboardCheck,
+      count: pendingCount
+    },
+    {
+      label: 'Content Management',
+      path: '/admin/content',
+      icon: Settings
+    }
   ];
 
-  const activeLinks = isAdminMode ? adminLinks : employeeLinks;
-
-  const handleRoleChange = (nextRole) => {
-    switchRole(nextRole);
-    setMobileOpen(false);
-    if (nextRole === 'admin') {
-      navigate('/admin/review');
-    } else {
-      navigate('/dashboard');
-    }
-  };
+  const links = isAdminMode ? adminLinks : employeeLinks;
 
   const handleLogout = () => {
+    setMobileOpen(false);
     logout();
     navigate('/login');
   };
 
+  const handleRoleSwitch = () => {
+    const nextRole = isAdminMode ? 'employee' : 'admin';
+    switchRole(nextRole);
+    setMobileOpen(false);
+    navigate(nextRole === 'admin' ? '/admin/review' : '/dashboard');
+  };
+
+  const closeMobile = () => setMobileOpen(false);
+
+  const initials =
+    user?.initials ||
+    (user?.name || 'Employee')
+      .split(' ')
+      .map((part) => part[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+
   return (
-    <header className="top-navbar">
-      <div className="navbar-inner">
-        <div style={{ display: 'flex', alignItems: 'center', height: '100%', gap: '20px' }}>
-          <Link to={isAdminMode ? '/admin/review' : '/dashboard'} className="brand-link">
-            <span>Deloitte</span>
-            <span className="brand-dot" aria-hidden="true" />
-            <span className="brand-sub">Internal Question Bank</span>
-          </Link>
-
-          <nav className="nav-links" aria-label="Primary Navigation">
-            {activeLinks.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `nav-link ${isActive ? 'nav-link-active' : ''}`
-                }
-              >
-                <span>{item.label}</span>
-                {typeof item.badge === 'number' && item.badge > 0 && (
-                  <span className="nav-badge-count">{item.badge}</span>
-                )}
-              </NavLink>
-            ))}
-          </nav>
-        </div>
-
-        <div className="nav-actions">
-          <div className="role-switcher" role="group" aria-label="View Mode">
-            <button
-              type="button"
-              className={`role-btn ${!isAdminMode ? 'role-btn-active' : ''}`}
-              onClick={() => handleRoleChange('employee')}
-            >
-              Employee
-            </button>
-            <button
-              type="button"
-              className={`role-btn ${isAdminMode ? 'role-btn-active' : ''}`}
-              onClick={() => handleRoleChange('admin')}
-            >
-              <ShieldCheck size={11} style={{ marginRight: 3, verticalAlign: '-1px' }} />
-              Admin
-            </button>
-          </div>
-
-          <div className="user-chip">
-            <div className="user-avatar" title={`${user?.name || 'Employee'} (${user?.email || ''})`}>
-              {user?.initials || 'JD'}
-            </div>
-            <button
-              type="button"
-              className="logout-btn"
-              onClick={handleLogout}
-              aria-label="Sign out"
-              title="Sign out"
-            >
-              <LogOut size={13} />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            className="mobile-menu-btn"
-            onClick={() => setMobileOpen((o) => !o)}
-            aria-label="Toggle navigation menu"
-            aria-expanded={mobileOpen}
-          >
-            {mobileOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
-        </div>
-      </div>
+    <>
+      <button
+        className="mobile-menu-btn"
+        type="button"
+        onClick={() => setMobileOpen(!mobileOpen)}
+        aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+      >
+        {mobileOpen ? <X size={22} /> : <Menu size={22} />}
+      </button>
 
       {mobileOpen && (
-        <nav className="mobile-drawer" aria-label="Mobile Navigation">
-          {activeLinks.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) =>
-                `mobile-nav-link ${isActive ? 'mobile-nav-link-active' : ''}`
-              }
-            >
-              <span>{item.label}</span>
-              {typeof item.badge === 'number' && item.badge > 0 && (
-                <span className="nav-badge-count">{item.badge}</span>
-              )}
-            </NavLink>
-          ))}
-        </nav>
+        <button
+          className="sidebar-backdrop"
+          type="button"
+          aria-label="Close navigation"
+          onClick={closeMobile}
+        />
       )}
-    </header>
+
+      <aside className={`app-sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
+        <div className="sidebar-brand">
+          <NavLink to="/dashboard" className="sidebar-brand-link" onClick={closeMobile}>
+            <span className="brand-name">Deloitte<span>.</span></span>
+            <span className="brand-subtitle">Learning</span>
+          </NavLink>
+        </div>
+
+        <div className="sidebar-section-label">
+          {isAdminMode ? 'ADMIN WORKSPACE' : 'LEARNING'}
+        </div>
+
+        <nav className="sidebar-navigation">
+          {links.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path === '/dashboard' || item.path === '/interview'}
+                onClick={closeMobile}
+                className={({ isActive }) =>
+                  `sidebar-link ${isActive ? 'active' : ''}`
+                }
+              >
+                <Icon size={19} strokeWidth={1.8} />
+                <span>{item.label}</span>
+
+                {item.count > 0 && (
+                  <span className="sidebar-count">{item.count}</span>
+                )}
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <button
+            className="sidebar-role-switch"
+            type="button"
+            onClick={handleRoleSwitch}
+          >
+            <ShieldCheck size={18} />
+            <span>Switch to {isAdminMode ? 'Employee' : 'Admin'}</span>
+            <ChevronDown size={15} />
+          </button>
+
+          <div className="sidebar-profile">
+            <div className="profile-avatar">{initials}</div>
+
+            <div className="profile-details">
+              <span className="profile-name">{user?.name || 'Employee'}</span>
+              <span className="profile-role">
+                {isAdminMode ? 'Administrator' : 'Employee'}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className="profile-logout"
+              onClick={handleLogout}
+              title="Logout"
+              aria-label="Logout"
+            >
+              <LogOut size={17} />
+            </button>
+          </div>
+        </div>
+      </aside>
+    </>
   );
 }
